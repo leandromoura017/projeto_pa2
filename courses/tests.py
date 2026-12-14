@@ -1145,5 +1145,86 @@ class DynamicCourseCreatorTests(TestCase):
         self.assertEqual(res_get.status_code, 200)
         self.assertContains(res_get, 'Emitir Meu Certificado Digital')
 
+    def test_guided_course_flow_locks_until_enrolled_and_shows_context_on_video(self):
+        """
+        Garante a jornada guiada do aluno:
+        1. Antes de se matricular, as aulas aparecem bloqueadas ('Inicie o curso para acessar').
+        2. Após se matricular, o vídeo da aula exibe cabeçalho do curso ('Voltar ao Curso'),
+           o contexto teórico visível antes de finalizar ('Leia antes de finalizar') e o botão do desafio.
+        3. Ao acertar o desafio da Aula 1, o próximo passo leva ao VÍDEO da Aula 2 (com ?lesson=).
+        """
+        import json
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        v1 = Video.objects.create(
+            title='Pílula 1',
+            video_file=SimpleUploadedFile('v1.mp4', b'fake-mp4', content_type='video/mp4'),
+            technology=self.tech,
+            author=self.creator,
+            is_published=True
+        )
+        v2 = Video.objects.create(
+            title='Pílula 2',
+            video_file=SimpleUploadedFile('v2.mp4', b'fake-mp4', content_type='video/mp4'),
+            technology=self.tech,
+            author=self.creator,
+            is_published=True
+        )
+        course = Course.objects.create(
+            title='Trilha Guiada Completa',
+            slug='trilha-guiada-completa',
+            technology=self.tech,
+            instructor=self.creator,
+            is_published=True
+        )
+        l1 = Lesson.objects.create(
+            course=course, title='Aula 1', order=1, video=v1,
+            content='Explicação essencial da Aula 1 exibida antes de finalizar a videoaula.'
+        )
+        l2 = Lesson.objects.create(
+            course=course, title='Aula 2', order=2, video=v2,
+            content='Explicação essencial da Aula 2.'
+        )
+        Challenge.objects.create(
+            lesson=l1, title='Desafio 1', question_text='Pergunta 1',
+            option_a='Sim', option_b='Não', correct_option='A'
+        )
+
+        # Login como outro usuário (aluno não matriculado)
+        self.client.force_login(self.other_user)
+        res_locked = self.client.get(reverse('course_detail', kwargs={'slug': course.slug}))
+        self.assertContains(res_locked, 'Inicie o curso para acessar')
+        self.assertNotContains(res_locked, 'Concluir Aula')
+
+        # Matricula no curso
+        self.client.post(reverse('course_enroll', kwargs={'slug': course.slug}))
+        res_open = self.client.get(reverse('course_detail', kwargs={'slug': course.slug}))
+        self.assertContains(res_open, f"{reverse('video_detail', kwargs={'video_id': v1.id})}?lesson={l1.id}")
+        # Aula 1 tem desafio obrigatório -> não mostra atalho 'Concluir Aula'; Aula 2 não tem desafio -> mostra
+        self.assertNotContains(res_open, reverse('lesson_complete', kwargs={'lesson_id': l1.id}))
+        self.assertContains(res_open, reverse('lesson_complete', kwargs={'lesson_id': l2.id}))
+
+        # Abre a pílula da Aula 1 dentro do contexto do curso
+        res_vid = self.client.get(f"{reverse('video_detail', kwargs={'video_id': v1.id})}?lesson={l1.id}")
+        self.assertEqual(res_vid.status_code, 200)
+        self.assertContains(res_vid, 'Voltar ao Curso')
+        self.assertContains(res_vid, 'Leia antes de finalizar')
+        self.assertContains(res_vid, 'Explicação essencial da Aula 1 exibida antes de finalizar a videoaula.')
+        self.assertContains(res_vid, 'Resolver Desafio')
+
+        # Resolve desafio da Aula 1 e verifica que next_url leva ao vídeo da Aula 2
+        res_ch = self.client.post(
+            reverse('lesson_challenge', kwargs={'lesson_id': l1.id}),
+            data=json.dumps({'selected_option': 'A'}),
+            content_type='application/json',
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest'
+        )
+        payload = res_ch.json()
+        self.assertTrue(payload['is_correct'])
+        self.assertEqual(
+            payload['next_url'],
+            f"{reverse('video_detail', kwargs={'video_id': v2.id})}?lesson={l2.id}"
+        )
+
 
 

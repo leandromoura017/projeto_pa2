@@ -254,16 +254,30 @@
                             <span class="text-xs text-gray-400 hidden sm:inline">
                                 {{ lesson.duration_seconds }}s
                             </span>
-                            {% if lesson.video %}
-                                <a href="{% url 'video_detail' lesson.video.id %}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-950/80 border border-cyan-800 text-cyan-300 hover:bg-cyan-900 transition shadow">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                    Ver Vídeo
-                                </a>
-                            {% endif %}
-                            {% if lesson.challenge %}
-                                <a href="{% url 'lesson_challenge' lesson.id %}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500/10 border border-amber-500/30 text-amber-300 hover:bg-amber-500/20 transition shadow">
-                                    Resolver Desafio
-                                </a>
+                            {% if is_enrolled or is_instructor %}
+                                {% if lesson.video %}
+                                    <a href="{% url 'video_detail' lesson.video.id %}?lesson={{ lesson.id }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-950/80 border border-cyan-800 text-cyan-300 hover:bg-cyan-900 transition shadow">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                        Ver Vídeo
+                                    </a>
+                                {% endif %}
+                                {% if lesson.challenge %}
+                                    <a href="{% url 'lesson_challenge' lesson.id %}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500/10 border border-amber-500/30 text-amber-300 hover:bg-amber-500/20 transition shadow">
+                                        Resolver Desafio
+                                    </a>
+                                {% elif user.is_authenticated and lesson.id not in completed_lesson_ids %}
+                                    <form method="POST" action="{% url 'lesson_complete' lesson.id %}" class="inline">
+                                        {% csrf_token %}
+                                        <button type="submit" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-800 hover:bg-emerald-950/80 text-gray-300 hover:text-emerald-300 border border-gray-700 hover:border-emerald-700 transition">
+                                            Concluir Aula
+                                        </button>
+                                    </form>
+                                {% endif %}
+                            {% else %}
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-gray-900 border border-gray-700 text-gray-400" title="Inicie o curso gratuitamente para liberar as videoaulas e desafios">
+                                    <svg class="w-3.5 h-3.5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                                    Inicie o curso para acessar
+                                </span>
                             {% endif %}
                             {% if is_instructor %}
                                 <a href="{% url 'lesson_edit' course.slug lesson.id %}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 transition" title="Editar Aula">
@@ -274,14 +288,6 @@
                                         + Desafio
                                     </a>
                                 {% endif %}
-                            {% endif %}
-                            {% if user.is_authenticated and lesson.id not in completed_lesson_ids %}
-                                <form method="POST" action="{% url 'lesson_complete' lesson.id %}" class="inline">
-                                    {% csrf_token %}
-                                    <button type="submit" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-800 hover:bg-emerald-950/80 text-gray-300 hover:text-emerald-300 border border-gray-700 hover:border-emerald-700 transition">
-                                        Concluir Aula
-                                    </button>
-                                </form>
                             {% endif %}
                         </div>
                     </div>
@@ -379,16 +385,20 @@
                                         {% endif %}
                                     </div>
                                     <div class="flex items-center gap-2.5 shrink-0 self-end sm:self-auto">
-                                        {% if l.video %}
-                                            <a href="{% url 'video_detail' l.video.id %}" class="inline-flex items-center gap-1 text-[11px] font-semibold text-cyan-400 hover:text-cyan-300 hover:underline">
-                                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                                Ver Vídeo
-                                            </a>
-                                        {% endif %}
-                                        {% if l.challenge %}
-                                            <a href="{% url 'lesson_challenge' l.id %}" class="text-[11px] font-semibold text-amber-400 hover:text-amber-300 hover:underline">
-                                                Desafio
-                                            </a>
+                                        {% if is_enrolled or is_instructor %}
+                                            {% if l.video %}
+                                                <a href="{% url 'video_detail' l.video.id %}?lesson={{ l.id }}" class="inline-flex items-center gap-1 text-[11px] font-semibold text-cyan-400 hover:text-cyan-300 hover:underline">
+                                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                                    Ver Vídeo
+                                                </a>
+                                            {% endif %}
+                                            {% if l.challenge %}
+                                                <a href="{% url 'lesson_challenge' l.id %}" class="text-[11px] font-semibold text-amber-400 hover:text-amber-300 hover:underline">
+                                                    Desafio
+                                                </a>
+                                            {% endif %}
+                                        {% else %}
+                                            <span class="text-[10px] text-gray-500">Bloqueada</span>
                                         {% endif %}
                                     </div>
                                 </div>

@@ -14,17 +14,84 @@
 <div class="max-w-4xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 w-full">
 
     <!-- Top Navigation (Ajustada perfeitamente para qualquer largura de celular) -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 sm:mb-6">
-        <nav class="flex items-center gap-1.5 sm:gap-2 text-xs text-gray-400 min-w-0 max-w-full">
-            <a href="{% url 'feed' %}" class="hover:text-cyan-400 transition shrink-0 font-medium">Feed de Vídeos</a>
-            <span class="text-gray-600 shrink-0">/</span>
-            <span class="text-gray-200 font-semibold truncate block min-w-0" title="{{ video.title }}">{{ video.title }}</span>
-        </nav>
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 sm:mb-5">
+        {% if course_lesson %}
+            <nav class="flex items-center gap-1.5 sm:gap-2 text-xs text-gray-400 min-w-0 max-w-full">
+                <a href="{% url 'course_list' %}" class="hover:text-cyan-400 transition shrink-0 font-medium">Mini Cursos</a>
+                <span class="text-gray-600 shrink-0">/</span>
+                <a href="{% url 'course_detail' course.slug %}" class="hover:text-cyan-400 transition truncate font-medium max-w-[160px] sm:max-w-[260px]" title="{{ course.title }}">{{ course.title }}</a>
+                <span class="text-gray-600 shrink-0">/</span>
+                <span class="text-gray-200 font-semibold shrink-0">Aula {{ course_lesson.order }}</span>
+            </nav>
 
-        <a href="{% url 'feed' %}" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-gray-800/90 hover:bg-gray-700 text-gray-200 border border-gray-700 transition shrink-0 self-start sm:self-auto">
-            <span>&larr;</span> Voltar ao Feed
-        </a>
+            <div class="flex items-center gap-2 shrink-0 self-start sm:self-auto">
+                <a href="{% url 'course_detail' course.slug %}" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-cyan-950/90 hover:bg-cyan-900 text-cyan-300 border border-cyan-800 transition">
+                    <span>&larr;</span> Voltar ao Curso
+                </a>
+                <a href="{% url 'feed' %}" class="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-gray-800/90 hover:bg-gray-700 text-gray-300 border border-gray-700 transition">
+                    Feed
+                </a>
+            </div>
+        {% else %}
+            <nav class="flex items-center gap-1.5 sm:gap-2 text-xs text-gray-400 min-w-0 max-w-full">
+                <a href="{% url 'feed' %}" class="hover:text-cyan-400 transition shrink-0 font-medium">Feed de Vídeos</a>
+                <span class="text-gray-600 shrink-0">/</span>
+                <span class="text-gray-200 font-semibold truncate block min-w-0" title="{{ video.title }}">{{ video.title }}</span>
+            </nav>
+
+            <a href="{% url 'feed' %}" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-gray-800/90 hover:bg-gray-700 text-gray-200 border border-gray-700 transition shrink-0 self-start sm:self-auto">
+                <span>&larr;</span> Voltar ao Feed
+            </a>
+        {% endif %}
     </div>
+
+    {% if course_lesson %}
+        <!-- Barra de Jornada Guiada do Mini-Curso -->
+        <div class="mb-5 sm:mb-6 bg-[#111827] border border-cyan-800/50 rounded-2xl p-3.5 sm:p-4 shadow-lg">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-cyan-500/20 border border-cyan-500/40 text-cyan-300">
+                            Aula {{ course_lesson.order }} de {{ course_total_lessons }}
+                        </span>
+                        {% if lesson_is_completed %}
+                            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-950 border border-emerald-600 text-emerald-300">
+                                Aula Concluída
+                            </span>
+                        {% endif %}
+                    </div>
+                    <p class="text-xs sm:text-sm font-bold text-white mt-1 truncate">
+                        {{ course.title }} &mdash; {{ course_lesson.title }}
+                    </p>
+                </div>
+
+                {% if user.is_authenticated %}
+                    {% if course_is_enrolled or user.id == course.instructor_id %}
+                        <div class="flex items-center gap-3 shrink-0">
+                            <div class="text-right">
+                                <span class="text-[11px] font-semibold text-gray-400 block">Progresso do Curso</span>
+                                <span class="text-xs font-bold text-cyan-300 font-mono">{{ course_completed_count }}/{{ course_total_lessons }} ({{ course_progress_pct }}%)</span>
+                            </div>
+                            <div class="w-24 sm:w-28 h-2 bg-gray-800 rounded-full overflow-hidden border border-gray-700">
+                                <div class="h-full bg-gradient-to-r from-blue-500 via-cyan-400 to-emerald-400 transition-all duration-300" style="width: {{ course_progress_pct }}%;"></div>
+                            </div>
+                        </div>
+                    {% else %}
+                        <form method="POST" action="{% url 'course_enroll' course.slug %}" class="shrink-0">
+                            {% csrf_token %}
+                            <button type="submit" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 shadow-lg transition">
+                                Iniciar Curso Gratuito &rarr;
+                            </button>
+                        </form>
+                    {% endif %}
+                {% else %}
+                    <a href="{% url 'login' %}?next={% url 'course_detail' course.slug %}" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-blue-600 to-cyan-500 transition shrink-0">
+                        Entrar para Fazer o Curso
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    {% endif %}
 
     <!-- Main Player & Details Card -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
@@ -117,20 +184,94 @@
                     </p>
                 {% endif %}
 
-                <!-- Challenge Link (if linked) -->
-                {% with lesson=video.lessons.first %}
-                    {% if lesson and lesson.challenge %}
-                        <div class="pt-3 border-t border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div class="min-w-0">
-                                <span class="text-xs font-bold text-amber-300 block">Desafio Prático Disponível</span>
-                                <span class="text-[11px] text-gray-400 block mt-0.5">Esta pílula faz parte de uma trilha com exercício interativo.</span>
+                {% if course_lesson %}
+                    <!-- Contexto Teórico da Aula (Visível antes de finalizar a videoaula) -->
+                    {% if course_lesson.content %}
+                        <div class="pt-4 border-t border-gray-800 space-y-2.5">
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-cyan-400">
+                                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                                    Contexto da Aula &bull; Resumo Teórico
+                                </span>
+                                <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-cyan-950/80 border border-cyan-800 text-cyan-300">
+                                    Leia antes de finalizar
+                                </span>
                             </div>
-                            <a href="{% url 'lesson_challenge' lesson.id %}" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-black shadow-lg transition shrink-0 w-full sm:w-auto">
-                                Resolver Desafio &rarr;
-                            </a>
+                            <div class="p-3.5 sm:p-4 rounded-xl bg-gray-900/90 border border-cyan-900/50 border-l-4 border-l-cyan-500 text-gray-200 text-xs sm:text-[13px] leading-relaxed whitespace-pre-line font-sans break-words">
+                                {{ course_lesson.content }}
+                            </div>
                         </div>
                     {% endif %}
-                {% endwith %}
+
+                    <!-- Próxima Etapa Guiada da Trilha -->
+                    <div class="pt-4 border-t border-gray-800 space-y-3">
+                        {% if user.is_authenticated and not course_is_enrolled and user.id != course.instructor_id %}
+                            <div class="p-3.5 rounded-xl bg-blue-950/30 border border-blue-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <span class="text-xs font-bold text-cyan-300 block">Esta pílula faz parte de um Mini-Curso</span>
+                                    <span class="text-[11px] text-gray-400 block mt-0.5">Matricule-se gratuitamente para registrar seu progresso, resolver os desafios e emitir seu certificado.</span>
+                                </div>
+                                <form method="POST" action="{% url 'course_enroll' course.slug %}" class="shrink-0">
+                                    {% csrf_token %}
+                                    <button type="submit" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 shadow transition">
+                                        Iniciar Curso &rarr;
+                                    </button>
+                                </form>
+                            </div>
+                        {% else %}
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    {% if course_lesson.challenge %}
+                                        <span class="text-xs font-bold text-amber-300 block">
+                                            {% if lesson_is_completed %}Desafio da Aula Concluído{% else %}Próximo Passo: Desafio Prático{% endif %}
+                                        </span>
+                                        <span class="text-[11px] text-gray-400 block mt-0.5">
+                                            {% if lesson_is_completed %}Você já completou esta etapa. Siga para a próxima aula da trilha.{% else %}Assista ao vídeo, leia o contexto acima e resolva o desafio para concluir esta aula.{% endif %}
+                                        </span>
+                                    {% else %}
+                                        <span class="text-xs font-bold text-emerald-300 block">Etapa da Trilha</span>
+                                        <span class="text-[11px] text-gray-400 block mt-0.5">Após assistir e ler o contexto, marque esta aula como concluída.</span>
+                                    {% endif %}
+                                </div>
+
+                                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                    {% if course_lesson.challenge %}
+                                        <a href="{% url 'lesson_challenge' course_lesson.id %}" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-black shadow-lg transition w-full sm:w-auto">
+                                            {% if lesson_is_completed %}Rever Desafio{% else %}Resolver Desafio &rarr;{% endif %}
+                                        </a>
+                                    {% elif user.is_authenticated and not lesson_is_completed %}
+                                        <form method="POST" action="{% url 'lesson_complete' course_lesson.id %}" class="w-full sm:w-auto">
+                                            {% csrf_token %}
+                                            <button type="submit" class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg transition">
+                                                Concluir Aula &rarr;
+                                            </button>
+                                        </form>
+                                    {% endif %}
+
+                                    {% if lesson_is_completed and course_next_lesson %}
+                                        <a href="{% if course_next_lesson.video %}{% url 'video_detail' course_next_lesson.video.id %}?lesson={{ course_next_lesson.id }}{% elif course_next_lesson.challenge %}{% url 'lesson_challenge' course_next_lesson.id %}{% else %}{% url 'course_detail' course.slug %}{% endif %}"
+                                           class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 shadow-lg transition w-full sm:w-auto">
+                                            Próxima Aula &rarr;
+                                        </a>
+                                    {% elif course_completed %}
+                                        {% if course_certificate %}
+                                            <a href="{% url 'certificate_detail' course_certificate.validation_code %}" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-emerald-950 bg-emerald-400 hover:bg-emerald-300 shadow-lg transition w-full sm:w-auto">
+                                                Ver Certificado &rarr;
+                                            </a>
+                                        {% else %}
+                                            <form method="POST" action="{% url 'issue_certificate' course.slug %}" class="w-full sm:w-auto">
+                                                {% csrf_token %}
+                                                <button type="submit" class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-black bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 shadow-lg transition">
+                                                    Emitir Certificado &rarr;
+                                                </button>
+                                            </form>
+                                        {% endif %}
+                                    {% endif %}
+                                </div>
+                            </div>
+                        {% endif %}
+                    </div>
+                {% endif %}
             </div>
 
             <!-- Caixinha 2: Selo / Votação "Conteúdo Confiável" (Avaliação e notas) -->

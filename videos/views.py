@@ -184,17 +184,67 @@ def video_detail_view(request, video_id):
         user_note = VideoNote.objects.filter(user=request.user, video=video).first()
         user_has_trusted = VideoTrustVote.objects.filter(user=request.user, video=video, is_trusted=True).exists()
 
+    # Contexto de Mini-Curso caso esta pílula pertença a uma trilha
+    from courses.models import Lesson, Enrollment, LessonProgress, Certificate
+    lesson_param = request.GET.get('lesson')
+    course_lesson = None
+    if lesson_param and str(lesson_param).isdigit():
+        course_lesson = Lesson.objects.select_related('course', 'course__instructor').prefetch_related('challenges').filter(
+            id=int(lesson_param), video=video
+        ).first()
+    if not course_lesson:
+        course_lesson = video.lessons.select_related('course', 'course__instructor').prefetch_related('challenges').order_by('order', 'id').first()
+
+    course_ctx = {}
+    if course_lesson:
+        course = course_lesson.course
+        next_lesson = Lesson.objects.select_related('video').filter(
+            course=course, order__gt=course_lesson.order
+        ).order_by('order', 'id').first()
+        prev_lesson = Lesson.objects.select_related('video').filter(
+            course=course, order__lt=course_lesson.order
+        ).order_by('-order', '-id').first()
+
+        is_enrolled = False
+        lesson_is_completed = False
+        completed_count, total_count, progress_pct = (0, course.lessons.count(), 0)
+        existing_certificate = None
+        if request.user.is_authenticated:
+            is_enrolled = Enrollment.objects.filter(user=request.user, course=course, is_active=True).exists()
+            lesson_is_completed = LessonProgress.objects.filter(
+                user=request.user, lesson=course_lesson, is_completed=True
+            ).exists()
+            completed_count, total_count, progress_pct = course.get_user_progress(request.user)
+            existing_certificate = Certificate.objects.filter(user=request.user, course=course).first()
+
+        course_ctx = {
+            'course_lesson': course_lesson,
+            'course': course,
+            'course_next_lesson': next_lesson,
+            'course_prev_lesson': prev_lesson,
+            'course_is_enrolled': is_enrolled,
+            'lesson_is_completed': lesson_is_completed,
+            'course_completed_count': completed_count,
+            'course_total_lessons': total_count,
+            'course_progress_pct': progress_pct,
+            'course_completed': (total_count > 0 and completed_count >= total_count),
+            'course_certificate': existing_certificate,
+            'from_course': bool(lesson_param),
+        }
+
     comments = video.comments.select_related('user', 'user__profile').order_by('created_at')
     absolute_url = request.build_absolute_uri()
 
-    return render(request, 'videos/video_detail.html', {
+    context = {
         'video': video,
         'is_liked': is_liked,
         'comments': comments,
         'user_note': user_note,
         'user_has_trusted': user_has_trusted,
         'absolute_url': absolute_url,
-    })
+    }
+    context.update(course_ctx)
+    return render(request, 'videos/video_detail.html', context)
 
 
 @login_required

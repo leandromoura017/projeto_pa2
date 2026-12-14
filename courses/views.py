@@ -431,11 +431,17 @@ def lesson_challenge_view(request, lesson_id):
             if next_challenge_in_lesson and not attempt.is_correct:
                 next_url = f"{reverse('lesson_challenge', kwargs={'lesson_id': lesson.id})}?c={next_challenge_in_lesson.id}"
             elif all_challenges_completed:
-                next_url = f"/courses/aulas/{next_lesson.id}/desafio/" if next_lesson else f"/courses/{lesson.course.slug}/"
+                if next_lesson:
+                    if next_lesson.video_id:
+                        next_url = f"{reverse('video_detail', kwargs={'video_id': next_lesson.video_id})}?lesson={next_lesson.id}"
+                    else:
+                        next_url = reverse('lesson_challenge', kwargs={'lesson_id': next_lesson.id})
+                else:
+                    next_url = reverse('course_detail', kwargs={'slug': lesson.course.slug})
             elif next_challenge_in_lesson:
                 next_url = f"{reverse('lesson_challenge', kwargs={'lesson_id': lesson.id})}?c={next_challenge_in_lesson.id}"
             else:
-                next_url = f"/courses/{lesson.course.slug}/"
+                next_url = reverse('course_detail', kwargs={'slug': lesson.course.slug})
 
             return JsonResponse({
                 'status': 'success',
