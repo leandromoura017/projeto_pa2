@@ -1101,5 +1101,49 @@ class DynamicCourseCreatorTests(TestCase):
         self.assertIn('Trilha Concluída', content_str)
         self.assertIn('1 de 1 pílula concluída (100%)', content_str)
 
+    def test_final_challenge_unlocks_certificate_button_immediately(self):
+        """
+        Garante que ao acertar o desafio da última aula, a resposta retorna course_completed=True
+        e a tela exibe o formulário direto 'Emitir Meu Certificado Digital'.
+        """
+        import json
+        self.client.force_login(self.creator)
+
+        course = Course.objects.create(
+            title='Trilha Rápida Certificado',
+            slug='trilha-rapida-certificado',
+            technology=self.tech,
+            instructor=self.creator,
+            is_published=True
+        )
+        l1 = Lesson.objects.create(course=course, title='Aula Única', order=1)
+        ch = Challenge.objects.create(
+            lesson=l1,
+            title='Desafio Final',
+            question_text='Pergunta final',
+            option_a='Correta',
+            option_b='Errada',
+            correct_option='A',
+            points=20
+        )
+
+        url = reverse('lesson_challenge', kwargs={'lesson_id': l1.id})
+        res_post = self.client.post(
+            url,
+            data=json.dumps({'selected_option': 'A'}),
+            content_type='application/json',
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest'
+        )
+        self.assertEqual(res_post.status_code, 200)
+        payload = res_post.json()
+        self.assertTrue(payload['is_correct'])
+        self.assertTrue(payload['course_completed'])
+        self.assertEqual(payload['progress_pct'], 100)
+
+        # Ao recarregar a página do desafio, o botão de emitir certificado aparece visível
+        res_get = self.client.get(url)
+        self.assertEqual(res_get.status_code, 200)
+        self.assertContains(res_get, 'Emitir Meu Certificado Digital')
+
 
 

@@ -410,6 +410,7 @@ def lesson_challenge_view(request, lesson_id):
                 break
 
         # Se todos os desafios da aula foram concluídos com sucesso, marca a aula como concluída
+        completed_count, total_count, progress_pct = lesson.course.get_user_progress(request.user)
         if all_challenges_completed:
             Enrollment.objects.update_or_create(
                 user=request.user,
@@ -421,7 +422,10 @@ def lesson_challenge_view(request, lesson_id):
                 lesson=lesson,
                 defaults={'is_completed': True}
             )
-            _sync_course_completion(request.user, lesson.course)
+            completed_count, total_count, progress_pct = _sync_course_completion(request.user, lesson.course)
+
+        course_completed = (total_count > 0 and completed_count >= total_count)
+        existing_certificate = Certificate.objects.filter(user=request.user, course=lesson.course).first()
 
         if request.headers.get('x-requested-with') == 'XMLHttpRequest' or request.content_type == 'application/json':
             if next_challenge_in_lesson and not attempt.is_correct:
@@ -444,6 +448,9 @@ def lesson_challenge_view(request, lesson_id):
                 'expected_answer': challenge.expected_answer if is_discursive else '',
                 'points': challenge.points if is_correct else 0,
                 'all_completed': all_challenges_completed,
+                'course_completed': course_completed,
+                'progress_pct': progress_pct,
+                'certificate_url': reverse('certificate_detail', args=[existing_certificate.validation_code]) if existing_certificate else '',
                 'next_url': next_url,
             })
 
@@ -458,6 +465,10 @@ def lesson_challenge_view(request, lesson_id):
             'is_solved': (att.is_correct if att else False),
         })
 
+    completed_count, total_count, progress_pct = lesson.course.get_user_progress(request.user)
+    course_completed = (total_count > 0 and completed_count >= total_count)
+    existing_certificate = Certificate.objects.filter(user=request.user, course=lesson.course).first()
+
     return render(request, 'courses/challenge.html', {
         'lesson': lesson,
         'course': lesson.course,
@@ -469,6 +480,8 @@ def lesson_challenge_view(request, lesson_id):
         'next_challenge_in_lesson': next_challenge_in_lesson,
         'attempt': attempt,
         'next_lesson': next_lesson,
+        'course_completed': course_completed,
+        'existing_certificate': existing_certificate,
     })
 
 

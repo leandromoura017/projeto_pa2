@@ -272,8 +272,23 @@
                             </a>
                         {% else %}
                             <a id="btn-next-action" href="{% url 'course_detail' course.slug %}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 shadow transition">
-                                Concluir Trilha &rarr;
+                                Voltar à Trilha &rarr;
                             </a>
+                        {% endif %}
+
+                        <!-- Botão direto para emitir/ver certificado ao concluir 100% da trilha -->
+                        {% if existing_certificate %}
+                            <a id="btn-view-certificate" href="{% url 'certificate_detail' existing_certificate.validation_code %}"
+                               class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-emerald-950 bg-emerald-400 hover:bg-emerald-300 shadow-lg shadow-emerald-500/20 transition">
+                                Ver Meu Certificado Digital &rarr;
+                            </a>
+                        {% else %}
+                            <form id="form-issue-certificate" method="POST" action="{% url 'issue_certificate' course.slug %}" class="{% if not course_completed %}hidden{% endif %} inline">
+                                {% csrf_token %}
+                                <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-black bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 shadow-lg shadow-amber-500/25 transition">
+                                    Emitir Meu Certificado Digital &rarr;
+                                </button>
+                            </form>
                         {% endif %}
                     </div>
                 </div>
@@ -368,6 +383,10 @@
                                 if (data.next_url) {
                                     btnNextAction.setAttribute('href', data.next_url);
                                 }
+                            }
+                            const formIssueCert = document.getElementById('form-issue-certificate');
+                            if (data.course_completed && formIssueCert) {
+                                formIssueCert.classList.remove('hidden');
                             }
                         } else {
                             feedbackBox.className = 'mt-8 rounded-2xl p-6 border transition-all duration-300 bg-rose-950/60 border-rose-700/80 text-rose-200';
