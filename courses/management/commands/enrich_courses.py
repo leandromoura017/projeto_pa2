@@ -1,3 +1,5 @@
+import os
+from django.conf import settings
 from django.core.management.base import BaseCommand
 from accounts.models import User, Profile
 from videos.models import Technology, Video
@@ -33,7 +35,16 @@ class Command(BaseCommand):
                 admin_user.first_name = 'Mentor CodeView'
                 admin_user.save(update_fields=['first_name'])
 
+        # Garante que todas as tecnologias base existam no banco (mesmo sem rodar seed_videos)
+        tech_py, _ = Technology.objects.get_or_create(slug='python', defaults={'name': 'Python', 'icon_name': 'PY', 'is_active': True})
+        tech_js, _ = Technology.objects.get_or_create(slug='javascript', defaults={'name': 'JavaScript', 'icon_name': 'JS', 'is_active': True})
+        tech_dj, _ = Technology.objects.get_or_create(slug='django', defaults={'name': 'Django', 'icon_name': 'DJ', 'is_active': True})
+        tech_go, _ = Technology.objects.get_or_create(slug='go', defaults={'name': 'Go', 'icon_name': 'GO', 'is_active': True})
+
         def ensure_video(title, file_rel, tech, author, description, duration=14):
+            full_path = os.path.join(settings.MEDIA_ROOT, file_rel)
+            if not os.path.exists(full_path):
+                self.stdout.write(self.style.WARNING(f"  [AVISO] Arquivo nao encontrado em disco: {full_path}"))
             video = Video.objects.filter(video_file=file_rel).first()
             if not video:
                 video = Video.objects.filter(title=title, technology=tech).first()
@@ -91,9 +102,19 @@ class Command(BaseCommand):
         # =====================================================================
         # 1. CURSO PYTHON: Automação de Processos com Python
         # =====================================================================
-        c_py = Course.objects.filter(slug='automacao-processos-python').first()
+        c_py, _ = Course.objects.get_or_create(
+            slug='automacao-processos-python',
+            defaults={
+                'title': 'Automação de Processos com Python',
+                'technology': tech_py,
+                'instructor': admin_user,
+                'level': 'iniciante',
+                'is_published': True,
+            }
+        )
         if c_py:
-            tech_py = c_py.technology or Technology.objects.filter(slug='python').first()
+            if not c_py.technology:
+                c_py.technology = tech_py
             author = c_py.instructor or admin_user
             c_py.description = (
                 "Formação rápida e prática para eliminar tarefas repetitivas com Python: "
@@ -226,9 +247,19 @@ class Command(BaseCommand):
         # =====================================================================
         # 2. CURSO JAVASCRIPT: JavaScript Assíncrono Descomplicado
         # =====================================================================
-        c_js = Course.objects.filter(slug='javascript-assincrono-descomplicado').first()
+        c_js, _ = Course.objects.get_or_create(
+            slug='javascript-assincrono-descomplicado',
+            defaults={
+                'title': 'JavaScript Assíncrono Descomplicado',
+                'technology': tech_js,
+                'instructor': admin_user,
+                'level': 'intermediario',
+                'is_published': True,
+            }
+        )
         if c_js:
-            tech_js = c_js.technology or Technology.objects.filter(slug='javascript').first()
+            if not c_js.technology:
+                c_js.technology = tech_js
             author = c_js.instructor or admin_user
             c_js.description = (
                 "Formação prática para dominar o JavaScript moderno sem travamentos: "
@@ -364,9 +395,19 @@ class Command(BaseCommand):
         # =====================================================================
         # 3. CURSO DJANGO: Arquitetura Backend Ágil com Django
         # =====================================================================
-        c_dj = Course.objects.filter(slug='arquitetura-backend-agil-django').first()
+        c_dj, _ = Course.objects.get_or_create(
+            slug='arquitetura-backend-agil-django',
+            defaults={
+                'title': 'Arquitetura Backend Ágil com Django',
+                'technology': tech_dj,
+                'instructor': admin_user,
+                'level': 'intermediario',
+                'is_published': True,
+            }
+        )
         if c_dj:
-            tech_dj = c_dj.technology or Technology.objects.filter(slug='django').first()
+            if not c_dj.technology:
+                c_dj.technology = tech_dj
             author = c_dj.instructor or admin_user
             c_dj.description = (
                 "Estruture backends Django prontos para produção desde o dia 1: "
@@ -497,9 +538,24 @@ class Command(BaseCommand):
         # =====================================================================
         # 4. CURSO GO: Como um Algoritmo Toma Decisões (5 aulas completas!)
         # =====================================================================
-        c_go = Course.objects.filter(slug='como-um-algoritmo-toma-decisoes').first()
+        c_go, _ = Course.objects.get_or_create(
+            slug='como-um-algoritmo-toma-decisoes',
+            defaults={
+                'title': 'Como um Algoritmo Toma Decisões',
+                'description': (
+                    'Aprenda lógica de programação do zero em 5 aulas rápidas: algoritmos, '
+                    'variáveis, condicionais, laços de repetição e um projeto prático para '
+                    'dar seus primeiros passos no código.'
+                ),
+                'technology': tech_go,
+                'instructor': admin_user,
+                'level': 'iniciante',
+                'is_published': True,
+            }
+        )
         if c_go:
-            tech_go = c_go.technology or Technology.objects.filter(slug='go').first()
+            if not c_go.technology:
+                c_go.technology = tech_go
             author = c_go.instructor or admin_user
             c_go.estimated_minutes = 25
             c_go.is_published = True
@@ -517,17 +573,25 @@ class Command(BaseCommand):
             )
             c_go.save()
 
-            # Aula 1: PRESERVA o vídeo real enviado pelo usuário (V8) e o desafio CH5!
+            # Aula 1: PRESERVA o vídeo real enviado pelo usuário (V8) se existir, senão cria aula 1 completa
             l_go1 = Lesson.objects.filter(course=c_go, order=1).first()
+            go1_content = (
+                "Um algoritmo é uma sequência finita e lógica de passos para resolver um problema: "
+                "ele recebe uma Entrada (dados), executa o Processamento (operações e decisões) "
+                "e gera uma Saída (resultado).\n\n"
+                "Para tomar decisões diferentes conforme os dados recebidos, utilizamos Estruturas "
+                "Condicionais — elas avaliam se uma condição é verdadeira ou falsa e definem qual "
+                "caminho de execução o programa deve seguir."
+            )
             if l_go1:
-                l_go1.content = (
-                    "Um algoritmo é uma sequência finita e lógica de passos para resolver um problema: "
-                    "ele recebe uma Entrada (dados), executa o Processamento (operações e decisões) "
-                    "e gera uma Saída (resultado).\n\n"
-                    "Para tomar decisões diferentes conforme os dados recebidos, utilizamos Estruturas "
-                    "Condicionais — elas avaliam se uma condição é verdadeira ou falsa e definem qual "
-                    "caminho de execução o programa deve seguir."
-                )
+                l_go1.content = go1_content
+                if not l_go1.video:
+                    l_go1.video = ensure_video(
+                        "Como um Algoritmo Toma Decisões",
+                        "videos/pill_go_03_condicionais.mp4",
+                        tech_go, author,
+                        "Entenda como algoritmos avaliam condições para tomar decisões."
+                    )
                 l_go1.save()
                 ch_go1 = Challenge.objects.filter(lesson=l_go1).first()
                 if ch_go1 and not ch_go1.option_d:
@@ -535,6 +599,26 @@ class Command(BaseCommand):
                     if not ch_go1.explanation or ch_go1.explanation == 'Resposta validada pelo instrutor.':
                         ch_go1.explanation = 'A estrutura condicional (como if/else) avalia expressões lógicas e decide qual operação o algoritmo deve executar.'
                     ch_go1.save()
+            else:
+                v_go1 = ensure_video(
+                    "Como um Algoritmo Toma Decisões",
+                    "videos/pill_go_03_condicionais.mp4",
+                    tech_go, author,
+                    "Entenda como algoritmos avaliam condições para tomar decisões."
+                )
+                l_go1 = upsert_lesson(c_go, 1, "Como um Algoritmo Toma Decisões", go1_content, v_go1, duration=45)
+                upsert_challenge(l_go1, 1, {
+                    'challenge_type': 'alternativa',
+                    'title': 'Desafiando Você!',
+                    'question_text': 'Tendo em vista o funcionamento dos Algoritmos, qual é a parte responsável por decidir qual operação executar conforme uma condição?',
+                    'option_a': 'Consoante',
+                    'option_b': 'Entrada',
+                    'option_c': 'Estrutura Condicional',
+                    'option_d': 'Comentário de texto',
+                    'correct_option': 'C',
+                    'explanation': 'A estrutura condicional (como if/else) avalia expressões lógicas e decide qual operação o algoritmo deve executar.',
+                    'points': 10,
+                })
 
             v_go2 = ensure_video(
                 "Variáveis e Tipos de Dados em Go",
